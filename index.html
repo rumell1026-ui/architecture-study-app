@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="Architect Companion">
 <meta name="theme-color" content="#f4f4f7">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<link rel="manifest" href="manifest.webmanifest?v=4.1">
-<link rel="apple-touch-icon" href="icon.svg?v=4.1">
+<link rel="manifest" href="manifest.webmanifest?v=4.2">
+<link rel="apple-touch-icon" href="icon.svg?v=4.2">
 <title>Architect Companion</title>
 <style>
 :root{
@@ -111,7 +111,7 @@ textarea{min-height:92px;resize:vertical}
 <body>
 <div class="app">
 <header>
-<div><h1>Architect Companion</h1><div class="brand-sub">建築師 × 畢設・正式版 4.1</div></div>
+<div><h1>Architect Companion</h1><div class="brand-sub">建築師 × 畢設・正式版 4.2</div></div>
 <div class="date" id="dateText"></div>
 </header>
 
@@ -192,7 +192,11 @@ textarea{min-height:92px;resize:vertical}
 <div class="section-title"><h2>126 堂總進度</h2><span class="pill" id="totalLabel">0/126</span></div>
 <div class="progress"><div class="bar" id="totalBar"></div></div>
 </div>
-<div class="card"><div id="courses"></div></div>
+<div class="card">
+<div class="notice">在這裡修改任何科目的堂數後，「今天」與未來三天會立即重新安排。</div>
+<div style="height:10px"></div>
+<div id="courses"></div>
+</div>
 </div>
 </section>
 
@@ -266,9 +270,19 @@ function winter(d){return d>=WINTER_START&&d<=WINTER_END}
 function sprint(d){for(let i=0;i<REVIEWS.length;i++){const r=new Date(REVIEWS[i][0]+"T00:00:00"),s=new Date(r);s.setDate(s.getDate()-7);if(d>=s&&d<r)return{num:i+1,date:r}}return null}
 function nextReview(d){return REVIEWS.map(x=>[new Date(x[0]+"T00:00:00"),x[1]]).find(x=>x[0]>=start(d))}
 function isNight(d){return d.getHours()>=18||d.getHours()<5}
+function orderedCoursePool(d){
+ const pool=winter(d)?WINTER:TERM;
+ return pool
+  .filter(c=>(state.progress[c]||0)<COURSE_TOTALS[c])
+  .sort((a,b)=>{
+    const pa=state.progress[a]||0,pb=state.progress[b]||0;
+    if(pa!==pb)return pa-pb;
+    return pool.indexOf(a)-pool.indexOf(b);
+  });
+}
 function courseFor(d,offset=0){
- const pool=winter(d)?WINTER:TERM,base=winter(d)?state.winterIndex:state.rotationIndex;
- for(let i=0;i<pool.length;i++){const c=pool[(base+offset+i)%pool.length];if((state.progress[c]||0)<COURSE_TOTALS[c])return c}
+ const ordered=orderedCoursePool(d);
+ if(ordered.length)return ordered[offset%ordered.length];
  return Object.keys(COURSE_TOTALS).find(c=>(state.progress[c]||0)<COURSE_TOTALS[c])||null
 }
 function tasksFor(d){
@@ -290,10 +304,13 @@ function tasksFor(d){
 }
 function done(date,key){return !!state.daily[date+"|"+key]}
 function setDone(date,t,val){
- const id=date+"|"+t.key,prev=!!state.daily[id];state.daily[id]=val;
+ const id=date+"|"+t.key,prev=!!state.daily[id];
+ state.daily[id]=val;
  if(t.course&&prev!==val){
-  state.progress[t.course]=Math.max(0,Math.min(COURSE_TOTALS[t.course],(state.progress[t.course]||0)+(val?1:-1)));
-  if(val){if(winter(new Date(date+"T12:00:00")))state.winterIndex=(state.winterIndex+1)%WINTER.length;else state.rotationIndex=(state.rotationIndex+1)%TERM.length}
+  state.progress[t.course]=Math.max(
+   0,
+   Math.min(COURSE_TOTALS[t.course],(state.progress[t.course]||0)+(val?1:-1))
+  );
  }
  save()
 }
@@ -324,7 +341,7 @@ function renderHome(){
 function renderFuture(now){
  const box=document.getElementById("futurePlan");box.innerHTML="";
  for(let i=1;i<=3;i++){const d=new Date(now);d.setDate(d.getDate()+i);const sp=sprint(d),c=courseFor(d,i-1),item=document.createElement("div");item.className="timeline-item";
- item.innerHTML=`<div class="timeline-day">${d.toLocaleDateString("zh-TW",{weekday:"short",month:"numeric",day:"numeric"})}</div><div><div class="timeline-title">${sp?"畢設衝刺":c?`${c} 第 ${(state.progress[c]||0)+1}/${COURSE_TOTALS[c]} 堂`:"複習與考古題"}</div><div class="timeline-sub">${sp?"不開新課，評圖優先":"加一項畢設成果與最低量考古題"}</div></div>`;box.appendChild(item)}
+ item.innerHTML=`<div class="timeline-day">${d.toLocaleDateString("zh-TW",{weekday:"short",month:"numeric",day:"numeric"})}</div><div><div class="timeline-title">${sp?"畢設衝刺":c?`${c} 第 ${(state.progress[c]||0)+1}/${COURSE_TOTALS[c]} 堂`:"複習與考古題"}</div><div class="timeline-sub">${sp?"不開新課，評圖優先":"依目前各科進度自動同步安排"}</div></div>`;box.appendChild(item)}
 }
 function renderStudio(){
  const date=iso(new Date()),nr=nextReview(new Date());
@@ -350,9 +367,14 @@ function renderProgress(){
     <button class="save-progress">儲存</button>
   </div>`;
   const buttons=d.querySelectorAll("button"),input=d.querySelector("input");
-  buttons[0].onclick=()=>{state.progress[name]=Math.max(0,(state.progress[name]||0)-1);save();renderAll()};
-  buttons[1].onclick=()=>{state.progress[name]=Math.min(t,(state.progress[name]||0)+1);save();renderAll()};
-  buttons[2].onclick=()=>{const value=Math.max(0,Math.min(t,Number(input.value)||0));state.progress[name]=value;save();renderAll()};
+  const applyProgress=value=>{
+   state.progress[name]=Math.max(0,Math.min(t,value));
+   save();
+   renderAll();
+  };
+  buttons[0].onclick=()=>applyProgress((state.progress[name]||0)-1);
+  buttons[1].onclick=()=>applyProgress((state.progress[name]||0)+1);
+  buttons[2].onclick=()=>applyProgress(Number(input.value)||0);
   box.appendChild(d)
  })
 }
