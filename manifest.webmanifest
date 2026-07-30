@@ -1,14 +1,15 @@
 {
-  "name": "建築師 × 畢設讀書助手 V3",
-  "short_name": "建築讀書",
-  "start_url": "./?v=3.0",
+  "name": "Architect Companion",
+  "short_name": "Architect",
+  "description": "建築師考試與畢業設計每日決策助手",
+  "start_url": "./?v=4.0",
   "display": "standalone",
   "background_color": "#f4f4f7",
   "theme_color": "#f4f4f7",
   "lang": "zh-Hant",
   "icons": [
     {
-      "src": "icon.svg",
+      "src": "icon.svg?v=4",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
