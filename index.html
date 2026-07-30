@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="建築讀書">
 <meta name="theme-color" content="#f2f2f7">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>建築師 × 畢設 V2</title>
@@ -86,7 +89,7 @@ details summary{color:var(--accent);font-weight:800}
 <div class="app">
 <header>
 <h1>🏛️ 建築師 × 畢設</h1>
-<div class="date" id="dateText"></div>
+<div class="date" id="dateText"></div><div class="date" style="margin-top:4px">版本 V2.1・2026.07.31</div>
 </header>
 
 <section id="home" class="view active">
@@ -336,7 +339,16 @@ document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelect
 document.getElementById("prevMonth").onclick=()=>{calDate=new Date(calDate.getFullYear(),calDate.getMonth()-1,1);renderCalendar()};
 document.getElementById("nextMonth").onclick=()=>{calDate=new Date(calDate.getFullYear(),calDate.getMonth()+1,1);renderCalendar()};
 renderAll();
-if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js"));
+(async()=>{
+  if("serviceWorker" in navigator){
+    const regs=await navigator.serviceWorker.getRegistrations();
+    for(const reg of regs) await reg.unregister();
+  }
+  if("caches" in window){
+    const keys=await caches.keys();
+    for(const key of keys) await caches.delete(key);
+  }
+})();
 </script>
 </body>
 </html>
