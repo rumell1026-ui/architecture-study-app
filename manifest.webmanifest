@@ -1,7 +1,7 @@
 {
-  "name": "建築師 × 畢設讀書助手",
+  "name": "建築師 × 畢設讀書助手 V2",
   "short_name": "建築讀書",
-  "description": "建築師考試與畢業設計每日進度助手",
+  "description": "建築師考試與畢業設計每日進度、月曆與日誌助手",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f2f2f7",

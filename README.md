@@ -1,9 +1,10 @@
-# 建築師 × 畢設讀書助手
+# 建築師 × 畢設讀書助手 V2
 
-GitHub Pages 網站檔案。
+請將以下檔案覆蓋上傳到 GitHub repository 根目錄：
 
-## 部署
-1. 將本資料夾內所有檔案上傳到 repository 根目錄。
-2. GitHub → Settings → Pages。
-3. Source 選 Deploy from a branch。
-4. Branch 選 main，資料夾選 /(root)，按 Save。
+- index.html
+- manifest.webmanifest
+- service-worker.js
+- icon.svg
+
+GitHub Pages 會自動重新部署。完成後請在 Safari 重新整理；若仍看到舊版，可關閉頁面後重開，或移除主畫面圖示再重新加入。
