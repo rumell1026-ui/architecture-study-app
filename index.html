@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="Architect Companion">
 <meta name="theme-color" content="#f4f4f7">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<link rel="manifest" href="manifest.webmanifest?v=4">
-<link rel="apple-touch-icon" href="icon.svg?v=4">
+<link rel="manifest" href="manifest.webmanifest?v=4.1">
+<link rel="apple-touch-icon" href="icon.svg?v=4.1">
 <title>Architect Companion</title>
 <style>
 :root{
@@ -76,6 +76,10 @@ textarea{min-height:92px;resize:vertical}
 .course-head{display:flex;justify-content:space-between;font-weight:750;font-size:14px}
 .smallbar{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:7px}
 .smallbar span{height:100%;display:block;background:var(--blue)}
+.course-controls{display:flex;align-items:center;gap:8px;margin-top:10px}
+.course-controls button{width:42px;height:38px;padding:0;border:0;border-radius:12px;background:var(--line);color:var(--text);font-size:22px;font-weight:850}
+.course-controls input{width:72px;padding:8px;text-align:center;border-radius:12px}
+.course-controls .save-progress{width:auto;padding:0 12px;font-size:13px;background:rgba(10,132,255,.12);color:var(--blue)}
 .calendar-head{display:flex;align-items:center;justify-content:space-between}
 .calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
 .dow{text-align:center;font-size:12px;color:var(--muted);font-weight:800}
@@ -107,7 +111,7 @@ textarea{min-height:92px;resize:vertical}
 <body>
 <div class="app">
 <header>
-<div><h1>Architect Companion</h1><div class="brand-sub">建築師 × 畢設・正式版 4.0</div></div>
+<div><h1>Architect Companion</h1><div class="brand-sub">建築師 × 畢設・正式版 4.1</div></div>
 <div class="date" id="dateText"></div>
 </header>
 
@@ -335,7 +339,22 @@ function renderStudio(){
 function renderProgress(){
  const total=Object.values(state.progress).reduce((a,b)=>a+b,0);document.getElementById("totalLabel").textContent=`${total}/126`;document.getElementById("totalBar").style.width=total/126*100+"%";
  const box=document.getElementById("courses");box.innerHTML="";
- Object.entries(COURSE_TOTALS).forEach(([name,t])=>{const p=state.progress[name]||0,d=document.createElement("div");d.className="course";d.innerHTML=`<div class="course-head"><span>${name}</span><span>${p}/${t}</span></div><div class="smallbar"><span style="width:${p/t*100}%"></span></div>`;box.appendChild(d)})
+ Object.entries(COURSE_TOTALS).forEach(([name,t])=>{
+  const p=state.progress[name]||0,d=document.createElement("div");d.className="course";
+  d.innerHTML=`<div class="course-head"><span>${name}</span><span>${p}/${t}</span></div>
+  <div class="smallbar"><span style="width:${p/t*100}%"></span></div>
+  <div class="course-controls">
+    <button aria-label="${name}減一堂">−</button>
+    <input type="number" min="0" max="${t}" value="${p}" aria-label="${name}目前進度">
+    <button aria-label="${name}加一堂">＋</button>
+    <button class="save-progress">儲存</button>
+  </div>`;
+  const buttons=d.querySelectorAll("button"),input=d.querySelector("input");
+  buttons[0].onclick=()=>{state.progress[name]=Math.max(0,(state.progress[name]||0)-1);save();renderAll()};
+  buttons[1].onclick=()=>{state.progress[name]=Math.min(t,(state.progress[name]||0)+1);save();renderAll()};
+  buttons[2].onclick=()=>{const value=Math.max(0,Math.min(t,Number(input.value)||0));state.progress[name]=value;save();renderAll()};
+  box.appendChild(d)
+ })
 }
 function renderCalendar(){
  const y=calDate.getFullYear(),m=calDate.getMonth(),g=document.getElementById("calendarGrid");document.getElementById("monthTitle").textContent=`${y}年${m+1}月`;g.innerHTML="";
