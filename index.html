@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="Architect Companion">
 <meta name="theme-color" content="#f4f4f7">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<link rel="manifest" href="manifest.webmanifest?v=5.0">
-<link rel="apple-touch-icon" href="icon.svg?v=5.0">
+<link rel="manifest" href="manifest.webmanifest?v=5.0.1">
+<link rel="apple-touch-icon" href="icon.svg?v=5.0.1">
 <title>Architect Companion</title>
 <style>
 :root{
@@ -111,7 +111,7 @@ textarea{min-height:92px;resize:vertical}
 <body>
 <div class="app">
 <header>
-<div><h1>Architect Companion</h1><div class="brand-sub">建築師 × 畢設・正式版 5.0</div></div>
+<div><h1>Architect Companion</h1><div class="brand-sub">建築師 × 畢設・正式版 5.0.1</div></div>
 <div class="date" id="dateText"></div>
 </header>
 
@@ -134,7 +134,7 @@ textarea{min-height:92px;resize:vertical}
 <div class="card">
 <div class="section-title"><h2>今天的路線</h2><span class="pill" id="todayScore">0/0</span></div>
 <div id="tasks"></div>
-<div class="two"><button class="btn primary" id="completeAll">全部完成</button><button class="btn secondary" id="resetToday">重新安排今天</button></div>
+<button class="btn primary" id="completeAll">全部完成</button>
 </div>
 
 <div class="card">
@@ -193,7 +193,7 @@ textarea{min-height:92px;resize:vertical}
 <div class="progress"><div class="bar" id="totalBar"></div></div>
 </div>
 <div class="card">
-<div class="notice">修改進度只會影響明天之後的安排；今天的任務已鎖定，不會突然換科。</div>
+<div class="notice">可以自由填寫實際進度。若進度已達今天安排的堂數，今天的課程會自動打勾；今天的科目不會更換。</div>
 <div style="height:10px"></div>
 <div id="courses"></div>
 </div>
@@ -211,10 +211,6 @@ textarea{min-height:92px;resize:vertical}
 <textarea id="tomorrow" placeholder="明天最重要的事"></textarea>
 <div style="height:12px"></div>
 <button class="btn primary" id="saveJournal">儲存日誌</button>
-</div>
-<div class="card">
-<div class="section-title"><h2>最近紀錄</h2><span class="pill">自動保存</span></div>
-<div id="historyList"></div>
 </div>
 <div class="card">
 <div class="section-title"><h2>資料安全</h2><span class="pill">本機儲存</span></div>
@@ -261,124 +257,174 @@ const TERM=["法規","物環","結構計算","構造","結構系統","建築設�
 const WINTER=["設計","敷地"];
 const REVIEWS=[["2026-09-29","第1次評圖"],["2026-10-27","第2次評圖"],["2026-12-01","第3次評圖"],["2026-12-29","第4次評圖"],["2027-03-09","第5次評圖"],["2027-04-17","第6次評圖"],["2027-05-22","第7次評圖"]];
 const WINTER_START=new Date("2027-01-04T00:00:00"),WINTER_END=new Date("2027-02-28T23:59:59");
-const STORE="architecture-study-v5";
-const LEGACY_STORE="architecture-study-v2";
-const SCHEMA_VERSION=5;
+const STORE="architecture-study-v2";
+let state=JSON.parse(localStorage.getItem(STORE)||"null")||{progress:Object.fromEntries(Object.keys(COURSE_TOTALS).map(k=>[k,0])),daily:{},designNotes:{},journals:{},rotationIndex:0,winterIndex:0};
+state.progress=state.progress||Object.fromEntries(Object.keys(COURSE_TOTALS).map(k=>[k,0]));
+state.daily=state.daily||{};
+state.dailyPlans=state.dailyPlans||{};
+state.designNotes=state.designNotes||{};
+state.journals=state.journals||{};
+state.designProgress=state.designProgress||{"模型":0,"平面／剖面":0,"基地分析":0,"圖面排版":0,"口頭報告":0};
+state.reviewChecklist=state.reviewChecklist||{};
 let calDate=new Date(),focusIndex=0,focusTasks=[];
 
-function freshState(){return{version:SCHEMA_VERSION,progress:Object.fromEntries(Object.keys(COURSE_TOTALS).map(k=>[k,0])),plans:{},designNotes:{},designProgress:{"模型":0,"平面／剖面":0,"基地分析":0,"圖面排版":0,"口頭報告":0},reviewChecklist:{},journals:{}}}
-function migrate(){
- const existing=JSON.parse(localStorage.getItem(STORE)||"null");
- if(existing){existing.version=SCHEMA_VERSION;existing.plans=existing.plans||{};return Object.assign(freshState(),existing)}
- const old=JSON.parse(localStorage.getItem(LEGACY_STORE)||"null");
- if(!old)return freshState();
- const n=freshState();
- n.progress=Object.assign(n.progress,old.progress||{});
- n.designNotes=old.designNotes||{};n.designProgress=Object.assign(n.designProgress,old.designProgress||{});
- n.reviewChecklist=old.reviewChecklist||{};n.journals=old.journals||{};
- n._legacyDaily=old.daily||{};
- return n
-}
-let state=migrate();
-function save(){delete state._legacyDaily;localStorage.setItem(STORE,JSON.stringify(state))}
+function save(){localStorage.setItem(STORE,JSON.stringify(state))}
 function iso(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
 function start(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
 function winter(d){return d>=WINTER_START&&d<=WINTER_END}
 function sprint(d){for(let i=0;i<REVIEWS.length;i++){const r=new Date(REVIEWS[i][0]+"T00:00:00"),s=new Date(r);s.setDate(s.getDate()-7);if(d>=s&&d<r)return{num:i+1,date:r}}return null}
 function nextReview(d){return REVIEWS.map(x=>[new Date(x[0]+"T00:00:00"),x[1]]).find(x=>x[0]>=start(d))}
 function isNight(d){return d.getHours()>=18||d.getHours()<5}
-function uid(date,key){return `${date}:${key}`}
-function coursePool(d,progress=state.progress){
+function orderedCoursePool(d,progress=state.progress){
  const pool=winter(d)?WINTER:TERM;
- return pool.filter(c=>(progress[c]||0)<COURSE_TOTALS[c]).sort((a,b)=>{
-  const ra=(progress[a]||0)/COURSE_TOTALS[a],rb=(progress[b]||0)/COURSE_TOTALS[b];
-  if(ra!==rb)return ra-rb;
-  return pool.indexOf(a)-pool.indexOf(b)
- })
+ return pool
+  .filter(c=>(progress[c]||0)<COURSE_TOTALS[c])
+  .sort((a,b)=>{
+    const pa=progress[a]||0,pb=progress[b]||0;
+    if(pa!==pb)return pa-pb;
+    return pool.indexOf(a)-pool.indexOf(b);
+  });
 }
-function chooseCourse(d,progress=state.progress,offset=0){const pool=coursePool(d,progress);if(pool.length)return pool[offset%pool.length];return Object.keys(COURSE_TOTALS).find(c=>(progress[c]||0)<COURSE_TOTALS[c])||null}
-function buildTasks(d,progress=state.progress){
+function courseFor(d,offset=0,progress=state.progress){
+ const ordered=orderedCoursePool(d,progress);
+ if(ordered.length)return ordered[offset%ordered.length];
+ return Object.keys(COURSE_TOTALS).find(c=>(progress[c]||0)<COURSE_TOTALS[c])||null
+}
+function ensureDailyPlan(d){
+ const date=iso(d);
+ if(state.dailyPlans[date])return state.dailyPlans[date];
+ const c=sprint(d)?null:courseFor(d);
+ state.dailyPlans[date]={course:c,lesson:c?(state.progress[c]||0)+1:null,createdAt:new Date().toISOString()};
+ save();
+ return state.dailyPlans[date]
+}
+function tasksFor(d){
  const date=iso(d),sp=sprint(d),wd=d.getDay(),night=isNight(d),list=[];
- const push=(key,label,sub,icon,extra={})=>list.push({id:uid(date,key),key,label,sub,icon,...extra,done:false,progressApplied:false});
- if(!night)push("routine","06:00 起床／07:00 開始工作","最晚 08:00 前進入工作狀態","☀️");
- if(wd===3)push("class-wed","必修課 08:30–10:00","星期三固定課","🏫");
- if(wd===4)push("class-thu","必修課 16:00–18:00","星期四固定課","🏫");
- if(sp){push("design-sprint","完成一項評圖主成果","模型、圖面、排版或口頭報告","🔥");push("past-light","考古題 30 分鐘","只維持手感，不開新課","📝")}
- else{
-  if(!night)push("design","畢業設計今日成果",state.designNotes[date]||"先完成一個可看見的成果","🎓");
-  const c=chooseCourse(d,progress);if(c)push("course-"+c,`${c} 第 ${(progress[c]||0)+1}/${COURSE_TOTALS[c]} 堂`,winter(d)?"寒假集中練習":"晚上 19:00–21:00","📚",{course:c,lesson:(progress[c]||0)+1});
-  push("past","考古題 30–60 分鐘","忙碌時至少完成最低量","📝");
-  if(night)push("night-review","睡前整理 10 分鐘","記下今天學到什麼與明天第一件事","🌙")
+ if(!night)list.push({key:"routine",label:"06:00 起床／07:00 開始工作",sub:"最晚 08:00 前進入工作狀態",icon:"☀️"});
+ if(wd===3)list.push({key:"class-wed",label:"必修課 08:30–10:00",sub:"星期三固定課",icon:"🏫"});
+ if(wd===4)list.push({key:"class-thu",label:"必修課 16:00–18:00",sub:"星期四固定課",icon:"🏫"});
+ if(sp){
+  list.push({key:"design-sprint",label:"完成一項評圖主成果",sub:"模型、圖面、排版或口頭報告",icon:"🔥"});
+  list.push({key:"past-light",label:"考古題 30 分鐘",sub:"只維持手感，不開新課",icon:"📝"});
+ }else{
+  if(!night)list.push({key:"design",label:"畢業設計今日成果",sub:state.designNotes[date]||"先完成一個可看見的成果",icon:"🎓"});
+  const plan=ensureDailyPlan(d),c=plan.course;
+  if(c)list.push({key:"course-"+c,label:`${c} 第 ${plan.lesson}/${COURSE_TOTALS[c]} 堂`,sub:winter(d)?"寒假集中練習":"晚上 19:00–21:00",course:c,lesson:plan.lesson,icon:"📚"});
+  list.push({key:"past",label:"考古題 30–60 分鐘",sub:"忙碌時至少完成最低量",icon:"📝"});
+  if(night)list.push({key:"night-review",label:"睡前整理 10 分鐘",sub:"記下今天學到什麼與明天第一件事",icon:"🌙"});
  }
  return list
 }
-function importLegacyToday(plan,date){
- const legacy=state._legacyDaily||{};
- const courseKeys=Object.keys(legacy).filter(k=>k.startsWith(date+"|course-")&&legacy[k]);
- if(courseKeys.length){
-  const course=courseKeys[0].split("|course-")[1];
-  const idx=plan.tasks.findIndex(t=>t.course);
-  const replacement=buildTasks(new Date(date+"T12:00:00"),state.progress).find(t=>t.course===course)||{id:uid(date,"course-"+course),key:"course-"+course,label:`${course} 第 ${Math.max(1,state.progress[course]||1)}/${COURSE_TOTALS[course]} 堂`,sub:"從 4.2 保留的今日課程",icon:"📚",course,lesson:Math.max(1,state.progress[course]||1),done:false,progressApplied:true};
-  if(idx>=0)plan.tasks[idx]=replacement;else plan.tasks.push(replacement)
- }
- plan.tasks.forEach(t=>{const oldKey=date+"|"+t.key;if(legacy[oldKey]){t.done=true;t.progressApplied=!!t.course}})
+function syncTodayCourseCompletion(){
+ const now=new Date(),date=iso(now),plan=ensureDailyPlan(now);
+ if(!plan.course||!plan.lesson)return;
+ state.daily[date+"|course-"+plan.course]=(state.progress[plan.course]||0)>=plan.lesson;
 }
-function ensurePlan(d=new Date()){
- const date=iso(d);
- if(!state.plans[date]){
-  const plan={date,createdAt:new Date().toISOString(),locked:true,restDay:false,tasks:buildTasks(d)};
-  if(date===iso(new Date())&&state._legacyDaily)importLegacyToday(plan,date);
-  state.plans[date]=plan;save()
- }
- return state.plans[date]
-}
-function getPlan(date){return state.plans[date]||null}
-function completion(date){const p=getPlan(date);if(!p)return{n:0,total:0,rate:0};const n=p.tasks.filter(t=>t.done).length;return{n,total:p.tasks.length,rate:p.tasks.length?n/p.tasks.length:0}}
-function setDone(date,taskId,val){
- const plan=getPlan(date);if(!plan)return;
- const t=plan.tasks.find(x=>x.id===taskId);if(!t||t.done===val)return;
- t.done=val;
- if(t.course){
-  if(val&&!t.progressApplied){state.progress[t.course]=Math.min(COURSE_TOTALS[t.course],(state.progress[t.course]||0)+1);t.progressApplied=true}
-  if(!val&&t.progressApplied){state.progress[t.course]=Math.max(0,(state.progress[t.course]||0)-1);t.progressApplied=false}
- }
+function done(date,key){return !!state.daily[date+"|"+key]}
+function setDone(date,t,val){
+ const id=date+"|"+t.key;
+ if(t.course&&t.lesson){
+  if(val)state.progress[t.course]=Math.max(state.progress[t.course]||0,t.lesson);
+  state.daily[id]=(state.progress[t.course]||0)>=t.lesson;
+ }else state.daily[id]=val;
  save()
 }
-function streak(){let d=start(new Date()),n=0;while(true){const p=getPlan(iso(d));if(!p)break;const c=completion(iso(d));if(c.rate<.75)break;n++;d.setDate(d.getDate()-1)}return n}
-function weekStats(){const now=new Date(),day=now.getDay(),monday=new Date(now);monday.setDate(now.getDate()-((day+6)%7));let earned=0,total=0,full=0;for(let i=0;i<7;i++){const d=new Date(monday);d.setDate(monday.getDate()+i);if(d>now)break;const c=completion(iso(d));earned+=c.n;total+=c.total;if(c.total&&c.rate===1)full++}return{pct:total?Math.round(earned/total*100):0,full,earned,total}}
-function projectedPlans(now){
- const shadow={...state.progress},out=[];
- for(let i=1;i<=3;i++){
-  const d=new Date(now);d.setDate(d.getDate()+i);const sp=sprint(d);const c=sp?null:chooseCourse(d,shadow,0);
-  out.push({d,sp,c,lesson:c?(shadow[c]||0)+1:null});if(c)shadow[c]=Math.min(COURSE_TOTALS[c],(shadow[c]||0)+1)
- }
- return out
+function completion(date){const ts=tasksFor(new Date(date+"T12:00:00")),n=ts.filter(t=>done(date,t.key)).length;return{n,total:ts.length,rate:ts.length?n/ts.length:0}}
+function streak(){let d=start(new Date()),n=0;while(completion(iso(d)).rate>=.75){n++;d.setDate(d.getDate()-1)}return n}
+function weekStats(){
+ const now=new Date(),day=now.getDay(),monday=new Date(now);monday.setDate(now.getDate()-((day+6)%7));
+ let earned=0,total=0,full=0;
+ for(let i=0;i<7;i++){const d=new Date(monday);d.setDate(monday.getDate()+i);if(d>now)break;const c=completion(iso(d));earned+=c.n;total+=c.total;if(c.rate===1)full++}
+ return{pct:total?Math.round(earned/total*100):0,full,earned,total}
 }
 function renderHome(){
- const now=new Date(),date=iso(now),plan=ensurePlan(now),sp=sprint(now),w=winter(now),night=isNight(now),hero=document.getElementById("hero");
- document.getElementById("dateText").textContent=now.toLocaleDateString("zh-TW",{month:"short",day:"numeric",weekday:"short"});hero.className="card hero"+(sp?" sprint":w?" winter":night?" night":"");
- document.getElementById("modeText").textContent=(sp?"● 評圖衝刺":w?"● 寒假密集":night?"● 晚間模式":"● 今日模式")+" · 已鎖定";
- document.getElementById("heroTitle").textContent=completion(date).rate===1?"🎉 今天完成":"今天不用想，照這裡做";
- document.getElementById("heroDesc").textContent=completion(date).rate===1?"今天辛苦了。好好休息，明天再繼續。":"今天的安排已固定；修改進度不會讓任務突然換科。";
+ const now=new Date(),date=iso(now),sp=sprint(now),w=winter(now),night=isNight(now),hero=document.getElementById("hero");
+ document.getElementById("dateText").textContent=now.toLocaleDateString("zh-TW",{month:"short",day:"numeric",weekday:"short"});
+ hero.className="card hero"+(sp?" sprint":w?" winter":night?" night":"");
+ document.getElementById("modeText").textContent=sp?"● 評圖衝刺":w?"● 寒假密集":night?"● 晚間模式":"● 今日模式";
+ document.getElementById("heroTitle").textContent=sp?"今天只做能讓評圖變好的事":w?"今天練設計與敷地":night?"今晚只完成三件事":"今天不用想，照這裡做";
+ document.getElementById("heroDesc").textContent=sp?"暫停新課，把評圖成果做到可以被看見。":w?"上午完整練習，下午畢設，晚上維持知識科手感。":night?"完成一堂課、最低量考古題，再用十分鐘整理今天。":"先做一項畢設成果，晚上完成課程與考古題。";
  const nr=nextReview(now);document.getElementById("countdown").textContent=nr?Math.ceil((nr[0]-start(now))/86400000)+" 天":"完成";
  const total=Object.values(state.progress).reduce((a,b)=>a+b,0);document.getElementById("coursePercent").textContent=Math.round(total/126*100)+"%";document.getElementById("streak").textContent=streak()+" 天";
- const box=document.getElementById("tasks");box.innerHTML="";plan.tasks.forEach(t=>{const r=document.createElement("div");r.className="task";r.innerHTML=`<button class="check ${t.done?"done":""}"></button><div class="task-main"><div class="task-title">${t.label}</div><div class="task-sub">${t.sub}</div></div>`;r.querySelector("button").onclick=()=>{setDone(date,t.id,!t.done);renderAll()};box.appendChild(r)});
+ const ts=tasksFor(now),box=document.getElementById("tasks");box.innerHTML="";
+ ts.forEach(t=>{const val=done(date,t.key),r=document.createElement("div");r.className="task";r.innerHTML=`<button class="check ${val?"done":""}"></button><div class="task-main"><div class="task-title">${t.label}</div><div class="task-sub">${t.sub}</div></div>`;r.querySelector("button").onclick=()=>{setDone(date,t,!val);renderAll()};box.appendChild(r)});
  const c=completion(date);document.getElementById("todayScore").textContent=`${c.n}/${c.total}`;
- document.getElementById("completeAll").onclick=()=>{plan.tasks.forEach(t=>setDone(date,t.id,true));renderAll()};
- document.getElementById("resetToday").onclick=()=>{if(confirm("重新安排今天？已完成的今日勾選會保留，但課程任務將依目前進度重建。")){const doneKeys=new Set(plan.tasks.filter(t=>t.done&&!t.course).map(t=>t.key));state.plans[date]={date,createdAt:new Date().toISOString(),locked:true,restDay:false,tasks:buildTasks(now)};state.plans[date].tasks.forEach(t=>{if(doneKeys.has(t.key))t.done=true});save();renderAll()}};
- document.getElementById("startToday").onclick=()=>openFocus(plan.tasks.filter(t=>!t.done));renderFuture(now)
+ document.getElementById("completeAll").onclick=()=>{ts.forEach(t=>{if(!done(date,t.key))setDone(date,t,true)});renderAll()};
+ document.getElementById("startToday").onclick=()=>openFocus(ts.filter(t=>!done(date,t.key)));
+ renderFuture(now)
 }
-function renderFuture(now){const box=document.getElementById("futurePlan");box.innerHTML="";projectedPlans(now).forEach(({d,sp,c,lesson})=>{const item=document.createElement("div");item.className="timeline-item";item.innerHTML=`<div class="timeline-day">${d.toLocaleDateString("zh-TW",{weekday:"short",month:"numeric",day:"numeric"})}</div><div><div class="timeline-title">${sp?"畢設衝刺":c?`${c} 第 ${lesson}/${COURSE_TOTALS[c]} 堂`:"複習與考古題"}</div><div class="timeline-sub">${sp?"不開新課，評圖優先":"預覽；當天第一次開啟後才正式鎖定"}</div></div>`;box.appendChild(item)})}
-function renderStudio(){const date=iso(new Date()),nr=nextReview(new Date());document.getElementById("designMain").value=state.designNotes[date]||"";document.getElementById("saveDesign").onclick=()=>{state.designNotes[date]=document.getElementById("designMain").value.trim();const plan=ensurePlan(new Date());const t=plan.tasks.find(x=>x.key==="design");if(t)t.sub=state.designNotes[date]||"先完成一個可看見的成果";save();renderHome()};const box=document.getElementById("designProgress");box.innerHTML="";Object.entries(state.designProgress).forEach(([name,val])=>{const d=document.createElement("div");d.className="design-item";d.innerHTML=`<div class="design-item-top"><span>${name}</span><span>${val}%</span></div><input type="range" min="0" max="100" step="5" value="${val}">`;d.querySelector("input").oninput=e=>{state.designProgress[name]=Number(e.target.value);save();renderStudio()};box.appendChild(d)});document.getElementById("reviewPill").textContent=nr?nr[1]:"完成";const reviewBox=document.getElementById("reviewChecklist");reviewBox.innerHTML="";["模型可展示","主要圖面完成","排版完成","口頭報告練習","備份與輸出"].forEach(name=>{const key=(nr?nr[1]:"done")+"|"+name,row=document.createElement("label");row.className="task";row.innerHTML=`<input type="checkbox" style="width:24px;height:24px" ${state.reviewChecklist[key]?"checked":""}><div class="task-main"><div class="task-title">${name}</div></div>`;row.querySelector("input").onchange=e=>{state.reviewChecklist[key]=e.target.checked;save()};reviewBox.appendChild(row)})}
-function renderProgress(){const total=Object.values(state.progress).reduce((a,b)=>a+b,0);document.getElementById("totalLabel").textContent=`${total}/126`;document.getElementById("totalBar").style.width=total/126*100+"%";const box=document.getElementById("courses");box.innerHTML="";Object.entries(COURSE_TOTALS).forEach(([name,t])=>{const p=state.progress[name]||0,d=document.createElement("div");d.className="course";d.innerHTML=`<div class="course-head"><span>${name}</span><span>${p}/${t}</span></div><div class="smallbar"><span style="width:${p/t*100}%"></span></div><div class="course-controls"><button>−</button><input type="number" min="0" max="${t}" value="${p}"><button>＋</button><button class="save-progress">儲存</button></div>`;const buttons=d.querySelectorAll("button"),input=d.querySelector("input");const apply=value=>{state.progress[name]=Math.max(0,Math.min(t,value));save();renderAll()};buttons[0].onclick=()=>apply((state.progress[name]||0)-1);buttons[1].onclick=()=>apply((state.progress[name]||0)+1);buttons[2].onclick=()=>apply(Number(input.value)||0);box.appendChild(d)})}
-function renderCalendar(){const y=calDate.getFullYear(),m=calDate.getMonth(),g=document.getElementById("calendarGrid");document.getElementById("monthTitle").textContent=`${y}年${m+1}月`;g.innerHTML="";["日","一","二","三","四","五","六"].forEach(x=>{const d=document.createElement("div");d.className="dow";d.textContent=x;g.appendChild(d)});const first=new Date(y,m,1),last=new Date(y,m+1,0);for(let i=0;i<first.getDay();i++)g.appendChild(document.createElement("div"));for(let n=1;n<=last.getDate();n++){const d=new Date(y,m,n),id=iso(d),c=completion(id),el=document.createElement("div");el.className="day"+(id===iso(new Date())?" today":"")+(c.rate===1?" done":c.rate>0?" partial":"");el.textContent=n;if(c.rate>0){const dot=document.createElement("span");dot.className="dot";el.appendChild(dot)}g.appendChild(el)}const ws=weekStats();document.getElementById("weekLabel").textContent=ws.pct+"%";document.getElementById("weekRing").style.setProperty("--pct",ws.pct+"%");document.getElementById("weekRingLabel").textContent=ws.pct+"%";document.getElementById("weekMessage").textContent=ws.pct>=80?"這週節奏很好":ws.pct>=50?"保持最低量就能追上":"先完成今天，不補整週";document.getElementById("weekDetail").textContent=`已完成 ${ws.earned}/${ws.total} 個任務，完整完成 ${ws.full} 天。`}
-function renderHistory(){const box=document.getElementById("historyList");box.innerHTML="";const dates=Object.keys(state.plans).sort().reverse().slice(0,7);if(!dates.length){box.innerHTML='<div class="task-sub">完成今天的任務後，紀錄會出現在這裡。</div>';return}dates.forEach(date=>{const p=state.plans[date],c=completion(date),row=document.createElement("div");row.className="timeline-item";row.innerHTML=`<div class="timeline-day">${date.slice(5).replace("-","/")}</div><div><div class="timeline-title">完成 ${c.n}/${c.total}</div><div class="timeline-sub">${p.tasks.map(t=>`${t.done?"✓":"○"} ${t.label}`).join(" · ")}</div></div>`;box.appendChild(row)})}
-function renderJournal(){const date=iso(new Date()),j=state.journals[date]||{};["learned","blocked","tomorrow"].forEach(k=>document.getElementById(k).value=j[k]||"");document.getElementById("saveJournal").onclick=()=>{state.journals[date]={learned:document.getElementById("learned").value,blocked:document.getElementById("blocked").value,tomorrow:document.getElementById("tomorrow").value};save();alert("已儲存")};document.getElementById("exportBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}));a.download="ArchitectCompanion-v5-備份.json";a.click()};document.getElementById("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const data=JSON.parse(r.result);data.version=SCHEMA_VERSION;localStorage.setItem(STORE,JSON.stringify(Object.assign(freshState(),data)));location.reload()}catch{alert("備份檔格式不正確")}};r.readAsText(f)};document.getElementById("resetBtn").onclick=()=>{if(confirm("確定清除全部資料？")){localStorage.removeItem(STORE);localStorage.removeItem(LEGACY_STORE);location.reload()}};renderHistory()}
+function renderFuture(now){
+ const box=document.getElementById("futurePlan");box.innerHTML="",sim={...state.progress};
+ for(let i=1;i<=3;i++){
+  const d=new Date(now);d.setDate(d.getDate()+i);const sp=sprint(d),c=sp?null:courseFor(d,0,sim),lesson=c?(sim[c]||0)+1:null,item=document.createElement("div");item.className="timeline-item";
+  item.innerHTML=`<div class="timeline-day">${d.toLocaleDateString("zh-TW",{weekday:"short",month:"numeric",day:"numeric"})}</div><div><div class="timeline-title">${sp?"畢設衝刺":c?`${c} 第 ${lesson}/${COURSE_TOTALS[c]} 堂`:"複習與考古題"}</div><div class="timeline-sub">${sp?"不開新課，評圖優先":"依目前實際進度預覽；當天才正式鎖定"}</div></div>`;box.appendChild(item);
+  if(c)sim[c]=lesson;
+ }
+}
+function renderStudio(){
+ const date=iso(new Date()),nr=nextReview(new Date());
+ document.getElementById("designMain").value=state.designNotes[date]||"";
+ document.getElementById("saveDesign").onclick=()=>{state.designNotes[date]=document.getElementById("designMain").value.trim();save();renderHome()};
+ const box=document.getElementById("designProgress");box.innerHTML="";
+ Object.entries(state.designProgress).forEach(([name,val])=>{const d=document.createElement("div");d.className="design-item";d.innerHTML=`<div class="design-item-top"><span>${name}</span><span>${val}%</span></div><input type="range" min="0" max="100" step="5" value="${val}">`;d.querySelector("input").oninput=e=>{state.designProgress[name]=Number(e.target.value);save();renderStudio()};box.appendChild(d)});
+ document.getElementById("reviewPill").textContent=nr?nr[1]:"完成";
+ const reviewBox=document.getElementById("reviewChecklist");reviewBox.innerHTML="";
+ ["模型可展示","主要圖面完成","排版完成","口頭報告練習","備份與輸出"].forEach(name=>{const key=(nr?nr[1]:"done")+"|"+name,row=document.createElement("label");row.className="task";row.innerHTML=`<input type="checkbox" style="width:24px;height:24px" ${state.reviewChecklist[key]?"checked":""}><div class="task-main"><div class="task-title">${name}</div></div>`;row.querySelector("input").onchange=e=>{state.reviewChecklist[key]=e.target.checked;save()};reviewBox.appendChild(row)})
+}
+function renderProgress(){
+ const total=Object.values(state.progress).reduce((a,b)=>a+b,0);document.getElementById("totalLabel").textContent=`${total}/126`;document.getElementById("totalBar").style.width=total/126*100+"%";
+ const box=document.getElementById("courses");box.innerHTML="";
+ Object.entries(COURSE_TOTALS).forEach(([name,t])=>{
+  const p=state.progress[name]||0,d=document.createElement("div");d.className="course";
+  d.innerHTML=`<div class="course-head"><span>${name}</span><span>${p}/${t}</span></div>
+  <div class="smallbar"><span style="width:${p/t*100}%"></span></div>
+  <div class="course-controls">
+    <button aria-label="${name}減一堂">−</button>
+    <input type="number" min="0" max="${t}" value="${p}" aria-label="${name}目前進度">
+    <button aria-label="${name}加一堂">＋</button>
+    <button class="save-progress">儲存</button>
+  </div>`;
+  const buttons=d.querySelectorAll("button"),input=d.querySelector("input");
+  const applyProgress=value=>{
+   state.progress[name]=Math.max(0,Math.min(t,value));
+   syncTodayCourseCompletion();
+   save();
+   renderAll();
+  };
+  buttons[0].onclick=()=>applyProgress((state.progress[name]||0)-1);
+  buttons[1].onclick=()=>applyProgress((state.progress[name]||0)+1);
+  buttons[2].onclick=()=>applyProgress(Number(input.value)||0);
+  box.appendChild(d)
+ })
+}
+function renderCalendar(){
+ const y=calDate.getFullYear(),m=calDate.getMonth(),g=document.getElementById("calendarGrid");document.getElementById("monthTitle").textContent=`${y}年${m+1}月`;g.innerHTML="";
+ ["日","一","二","三","四","五","六"].forEach(x=>{const d=document.createElement("div");d.className="dow";d.textContent=x;g.appendChild(d)});
+ const first=new Date(y,m,1),last=new Date(y,m+1,0);for(let i=0;i<first.getDay();i++)g.appendChild(document.createElement("div"));
+ for(let n=1;n<=last.getDate();n++){const d=new Date(y,m,n),id=iso(d),c=completion(id),el=document.createElement("div");el.className="day"+(id===iso(new Date())?" today":"")+(c.rate===1?" done":c.rate>0?" partial":"");el.textContent=n;if(c.rate>0){const dot=document.createElement("span");dot.className="dot";el.appendChild(dot)}g.appendChild(el)}
+ const ws=weekStats();document.getElementById("weekLabel").textContent=ws.pct+"%";document.getElementById("weekRing").style.setProperty("--pct",ws.pct+"%");document.getElementById("weekRingLabel").textContent=ws.pct+"%";
+ document.getElementById("weekMessage").textContent=ws.pct>=80?"這週節奏很好":ws.pct>=50?"保持最低量就能追上":"先完成今天，不補整週";
+ document.getElementById("weekDetail").textContent=`已完成 ${ws.earned}/${ws.total} 個任務，完整完成 ${ws.full} 天。`
+}
+function renderJournal(){
+ const date=iso(new Date()),j=state.journals[date]||{};["learned","blocked","tomorrow"].forEach(k=>document.getElementById(k).value=j[k]||"");
+ document.getElementById("saveJournal").onclick=()=>{state.journals[date]={learned:learned.value,blocked:blocked.value,tomorrow:tomorrow.value};save();alert("已儲存")};
+ document.getElementById("exportBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}));a.download="ArchitectCompanion備份.json";a.click()};
+ document.getElementById("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const data=JSON.parse(r.result);localStorage.setItem(STORE,JSON.stringify(data));location.reload()}catch{alert("備份檔格式不正確")}};r.readAsText(f)};
+ document.getElementById("resetBtn").onclick=()=>{if(confirm("確定清除全部資料？")){localStorage.removeItem(STORE);location.reload()}}
+}
 function openFocus(tasks){focusTasks=tasks;focusIndex=0;document.getElementById("focusOverlay").classList.add("active");renderFocus()}
-function renderFocus(){if(focusIndex>=focusTasks.length){document.getElementById("focusTitle").textContent="今天完成了";document.getElementById("focusSub").textContent="今天辛苦了。好好休息，明天繼續。";document.getElementById("focusIcon").textContent="✅";document.getElementById("focusStep").textContent="完成";document.getElementById("focusDone").style.display="none";document.getElementById("focusSkip").textContent="回到首頁";return}const t=focusTasks[focusIndex];document.getElementById("focusIcon").textContent=t.icon||"◯";document.getElementById("focusTitle").textContent=t.label;document.getElementById("focusSub").textContent=t.sub;document.getElementById("focusStep").textContent=`第 ${focusIndex+1} 件，共 ${focusTasks.length} 件`;document.getElementById("focusDone").style.display="block";document.getElementById("focusSkip").textContent="稍後再做"}
-document.getElementById("focusDone").onclick=()=>{const t=focusTasks[focusIndex];setDone(iso(new Date()),t.id,true);focusIndex++;renderFocus();renderAll()};document.getElementById("focusSkip").onclick=()=>{if(focusIndex>=focusTasks.length)document.getElementById("focusOverlay").classList.remove("active");else{focusIndex++;renderFocus()}};document.getElementById("closeFocus").onclick=()=>document.getElementById("focusOverlay").classList.remove("active");
-function renderAll(){ensurePlan(new Date());renderHome();renderStudio();renderProgress();renderCalendar();renderJournal()}
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab,.view").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(b.dataset.view).classList.add("active")});document.getElementById("prevMonth").onclick=()=>{calDate=new Date(calDate.getFullYear(),calDate.getMonth()-1,1);renderCalendar()};document.getElementById("nextMonth").onclick=()=>{calDate=new Date(calDate.getFullYear(),calDate.getMonth()+1,1);renderCalendar()};
+function renderFocus(){
+ if(focusIndex>=focusTasks.length){document.getElementById("focusTitle").textContent="今天完成了";document.getElementById("focusSub").textContent="你已經完成今天的路線。剩下的時間可以休息，或提前準備明天。";document.getElementById("focusIcon").textContent="✅";document.getElementById("focusStep").textContent="完成";document.getElementById("focusDone").style.display="none";document.getElementById("focusSkip").textContent="回到首頁";return}
+ const t=focusTasks[focusIndex];document.getElementById("focusIcon").textContent=t.icon||"◯";document.getElementById("focusTitle").textContent=t.label;document.getElementById("focusSub").textContent=t.sub;document.getElementById("focusStep").textContent=`第 ${focusIndex+1} 件，共 ${focusTasks.length} 件`;document.getElementById("focusDone").style.display="block";document.getElementById("focusSkip").textContent="稍後再做"
+}
+document.getElementById("focusDone").onclick=()=>{const t=focusTasks[focusIndex];setDone(iso(new Date()),t,true);focusIndex++;renderFocus();renderAll()};
+document.getElementById("focusSkip").onclick=()=>{if(focusIndex>=focusTasks.length)document.getElementById("focusOverlay").classList.remove("active");else{focusIndex++;renderFocus()}};
+document.getElementById("closeFocus").onclick=()=>document.getElementById("focusOverlay").classList.remove("active");
+function renderAll(){syncTodayCourseCompletion();save();renderHome();renderStudio();renderProgress();renderCalendar();renderJournal()}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab,.view").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(b.dataset.view).classList.add("active")});
+document.getElementById("prevMonth").onclick=()=>{calDate=new Date(calDate.getFullYear(),calDate.getMonth()-1,1);renderCalendar()};
+document.getElementById("nextMonth").onclick=()=>{calDate=new Date(calDate.getFullYear(),calDate.getMonth()+1,1);renderCalendar()};
 renderAll();
 (async()=>{if("serviceWorker"in navigator){for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}if("caches"in window){for(const k of await caches.keys())await caches.delete(k)}})();
 </script>
