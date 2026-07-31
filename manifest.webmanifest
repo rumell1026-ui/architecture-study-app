@@ -1,18 +1,11 @@
 {
-  "name": "Architect Companion 4.2",
+  "name": "Architect Companion 5.0",
   "short_name": "Architect",
   "description": "建築師考試與畢業設計每日決策助手",
-  "start_url": "./?v=4.2",
+  "start_url": "./?v=5.0",
   "display": "standalone",
   "background_color": "#f4f4f7",
   "theme_color": "#f4f4f7",
   "lang": "zh-Hant",
-  "icons": [
-    {
-      "src": "icon.svg?v=4.2",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
+  "icons": [{"src":"icon.svg?v=5.0","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
 }
