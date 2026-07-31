@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="Architect Companion">
 <meta name="theme-color" content="#f4f4f7">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<link rel="manifest" href="manifest.webmanifest?v=5.0.1">
-<link rel="apple-touch-icon" href="icon.svg?v=5.0.1">
+<link rel="manifest" href="manifest.webmanifest?v=5.0.2">
+<link rel="apple-touch-icon" href="icon.svg?v=5.0.2">
 <title>Architect Companion</title>
 <style>
 :root{
@@ -111,7 +111,7 @@ textarea{min-height:92px;resize:vertical}
 <body>
 <div class="app">
 <header>
-<div><h1>Architect Companion</h1><div class="brand-sub">建築師 × 畢設・正式版 5.0.1</div></div>
+<div><h1>Architect Companion</h1><div class="brand-sub">建築師 × 畢設・正式版 5.0.2</div></div>
 <div class="date" id="dateText"></div>
 </header>
 
@@ -266,6 +266,8 @@ state.designNotes=state.designNotes||{};
 state.journals=state.journals||{};
 state.designProgress=state.designProgress||{"模型":0,"平面／剖面":0,"基地分析":0,"圖面排版":0,"口頭報告":0};
 state.reviewChecklist=state.reviewChecklist||{};
+// 清除舊版本可能提前建立的未來課表；未來安排必須依最新真實進度產生。
+Object.keys(state.dailyPlans).forEach(date=>{if(date>iso(new Date()))delete state.dailyPlans[date]});
 let calDate=new Date(),focusIndex=0,focusTasks=[];
 
 function save(){localStorage.setItem(STORE,JSON.stringify(state))}
@@ -291,12 +293,22 @@ function courseFor(d,offset=0,progress=state.progress){
  return Object.keys(COURSE_TOTALS).find(c=>(progress[c]||0)<COURSE_TOTALS[c])||null
 }
 function ensureDailyPlan(d){
- const date=iso(d);
+ const date=iso(d),today=iso(new Date());
+ // 未來日期只做即時預覽，不提前鎖定，避免進度更新後仍排到已修過的堂數。
+ if(date>today){
+  const c=sprint(d)?null:courseFor(d);
+  return {course:c,lesson:c?(state.progress[c]||0)+1:null,projected:true};
+ }
+ // 今天與過去的課表是快照：一旦建立就維持原安排。
  if(state.dailyPlans[date])return state.dailyPlans[date];
  const c=sprint(d)?null:courseFor(d);
  state.dailyPlans[date]={course:c,lesson:c?(state.progress[c]||0)+1:null,createdAt:new Date().toISOString()};
  save();
  return state.dailyPlans[date]
+}
+function purgeFutureDailyPlans(){
+ const today=iso(new Date());
+ Object.keys(state.dailyPlans).forEach(date=>{if(date>today)delete state.dailyPlans[date]});
 }
 function tasksFor(d){
  const date=iso(d),sp=sprint(d),wd=d.getDay(),night=isNight(d),list=[];
@@ -387,6 +399,7 @@ function renderProgress(){
   const buttons=d.querySelectorAll("button"),input=d.querySelector("input");
   const applyProgress=value=>{
    state.progress[name]=Math.max(0,Math.min(t,value));
+   purgeFutureDailyPlans();
    syncTodayCourseCompletion();
    save();
    renderAll();
